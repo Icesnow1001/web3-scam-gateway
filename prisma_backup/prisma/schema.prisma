@@ -1,0 +1,121 @@
+// 資料庫連接 - 使用 SQLite
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// 生成 Prisma Client
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ========== 核心模型（簡化版）==========
+
+// 用戶模型
+model User {
+  id              String   @id @default(uuid())
+  email           String   @unique
+  name            String?
+  walletAddress   String?  @unique
+  role            String   @default("STUDENT")  // 改用 String
+  reputationScore Int      @default(100)
+  
+  // 時間戳記
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // 關聯
+  reports         Report[]
+  votes           Vote[]
+  
+  @@map("users")
+}
+
+// 詐騙報告模型
+model Report {
+  id          String   @id @default(uuid())
+  
+  // 報告內容
+  targetType  String   // 改用 String
+  targetValue String   
+  title       String
+  description String
+  evidence    String?  
+  
+  // 狀態管理
+  status      String   @default("PENDING")  // 改用 String
+  riskLevel   String   @default("MEDIUM")   // 改用 String
+  
+  // 投票統計
+  upvotes     Int @default(0)
+  downvotes   Int @default(0)
+  
+  // 關聯
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes       Vote[]
+  
+  // 時間戳記
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@map("reports")
+  @@index([targetValue])
+  @@index([status])
+}
+
+// 投票模型
+model Vote {
+  id        String   @id @default(uuid())
+  
+  // 投票內容
+  reportId  String
+  userId    String
+  voteType  String   // 改用 String
+  reason    String?
+  
+  // 關聯
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // 時間戳記
+  createdAt DateTime @default(now())
+  
+  @@unique([reportId, userId])
+  @@map("votes")
+}
+
+// 白名單實體模型
+model WhitelistEntity {
+  id                String   @id @default(uuid())
+  
+  // 實體資訊
+  name              String
+  domain            String   @unique
+  description       String?
+  category          String   // 改用 String
+  
+  // 驗證資訊
+  verificationLevel String   // 改用 String
+  officialWallets   String   // 改用 String (存 JSON)
+  
+  // 證據和狀態
+  evidenceHash      String?
+  verifiedBy        String?
+  verifiedAt        DateTime?
+  expiresAt         DateTime?
+  isActive          Boolean  @default(true)
+  
+  // 聯繫資訊
+  contactEmail     String?
+  website          String?
+  socialProof      String?
+  
+  // 時間戳記
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@map("whitelist_entities")
+  @@index([domain])
+  @@index([verificationLevel])
+}

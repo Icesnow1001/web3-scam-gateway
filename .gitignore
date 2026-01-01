@@ -1,0 +1,24 @@
+# 依賴項
+node_modules/
+*.log
+
+# 環境變數
+.env
+.env.local
+
+# 編譯輸出
+dist/
+build/
+.next/
+
+# 資料庫
+*.db
+docker-data/
+
+# 智能合約
+artifacts/
+cache/
+
+# 系統
+.DS_Store
+Thumbs.db

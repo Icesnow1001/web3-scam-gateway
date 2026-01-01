@@ -1,0 +1,193 @@
+// 資料庫連接 - 使用 SQLite（簡單，不需要 Docker）
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"  // 直接指定路徑
+}
+
+// 生成 Prisma Client
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ========== 核心模型 ==========
+
+// 用戶模型
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String?
+  role      UserRole @default(STUDENT)
+  
+  // Web3 相關
+  walletAddress String? @unique
+  
+  // 信用系統
+  reputationScore Int    @default(100)
+  successfulReports Int  @default(0)
+  falseReports     Int   @default(0)
+  
+  // 時間戳記
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // 關聯
+  reports   Report[]
+  votes     Vote[]
+  
+  @@map("users")
+}
+
+// 用戶角色
+enum UserRole {
+  STUDENT
+  ADMIN
+  MODERATOR
+  COMMUNITY
+}
+
+// 詐騙報告模型
+model Report {
+  id          String   @id @default(uuid())
+  
+  // 報告內容
+  targetType  TargetType
+  targetValue String   // 例如：錢包地址、URL、域名
+  title       String
+  description String
+  evidence    String?  // IPFS哈希或圖片URL
+  
+  // 狀態管理
+  status      ReportStatus @default(PENDING)
+  riskLevel   RiskLevel    @default(MEDIUM)
+  
+  // 投票統計
+  upvotes     Int @default(0)
+  downvotes   Int @default(0)
+  
+  // 關聯
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes       Vote[]
+  
+  // 時間戳記
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@map("reports")
+  @@index([targetValue])
+  @@index([status])
+}
+
+// 目標類型
+enum TargetType {
+  WALLET_ADDRESS    // 錢包地址
+  SMART_CONTRACT    // 智能合約
+  DOMAIN            // 域名
+  URL               // 完整URL
+  TELEGRAM_GROUP    // Telegram群組
+  WHATSAPP_GROUP    // WhatsApp群組
+  PHONE_NUMBER      // 電話號碼
+  SOCIAL_MEDIA      // 社交媒體帳號
+}
+
+// 報告狀態
+enum ReportStatus {
+  PENDING      // 待審核
+  UNDER_REVIEW // 審核中
+  CONFIRMED    // 已確認（加入黑名單）
+  REJECTED     // 已拒絕
+  DISPUTED     // 有爭議
+}
+
+// 風險等級
+enum RiskLevel {
+  LOW      // 低風險
+  MEDIUM   // 中等風險
+  HIGH     // 高風險
+  CRITICAL // 嚴重風險
+}
+
+// 投票模型
+model Vote {
+  id        String   @id @default(uuid())
+  
+  // 投票內容
+  reportId  String
+  userId    String
+  voteType  VoteType
+  reason    String?  // 投票理由
+  
+  // 關聯
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // 時間戳記
+  createdAt DateTime @default(now())
+  
+  @@unique([reportId, userId])  // 每人只能投票一次
+  @@map("votes")
+}
+
+// 投票類型
+enum VoteType {
+  UPVOTE   // 贊成（確認是詐騙）
+  DOWNVOTE // 反對（認為不是詐騙）
+  FLAG     // 標記有問題
+}
+
+// 白名單實體模型
+model WhitelistEntity {
+  id                String   @id @default(uuid())
+  
+  // 實體資訊
+  name              String
+  domain            String   @unique
+  description       String?
+  category          EntityCategory
+  
+  // 驗證資訊
+  verificationLevel VerificationLevel
+  officialWallets   String[] // JSON陣列儲存錢包地址
+  
+  // 證據和狀態
+  evidenceHash      String?  // IPFS哈希
+  verifiedBy        String?  // 驗證者用戶ID
+  verifiedAt        DateTime?
+  expiresAt         DateTime?
+  isActive          Boolean  @default(true)
+  
+  // 聯繫資訊
+  contactEmail     String?
+  website          String?
+  socialProof      String?  // 社交媒體證明
+  
+  // 時間戳記
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@map("whitelist_entities")
+  @@index([domain])
+  @@index([verificationLevel])
+}
+
+// 實體類別
+enum EntityCategory {
+  EXCHANGE        // 交易所
+  WALLET          // 錢包
+  DEFI_PLATFORM   // DeFi平台
+  NFT_MARKETPLACE // NFT市場
+  GAMEFI          // GameFi項目
+  PAYMENT         // 支付平台
+  EDUCATIONAL     // 教育平台
+  FIN_TECH        // 金融科技
+  OTHER           // 其他
+}
+
+// 驗證等級
+enum VerificationLevel {
+  NOT_VERIFIED     // 未驗證
+  L1_BASIC         // 基本驗證（控制權證明）
+  L2_INSTITUTION   // 機構驗證
+  L3_ADVANCED      // 高級驗證（審計+保險）
+  L4_OFFICIAL      // 官方認證（政府/監管）
+}
